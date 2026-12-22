@@ -7,13 +7,12 @@
             }
         ],
         "Category": "",
-        "Dependencies": [
-        ],
+        "Dependencies": [],
         "Description": "A Windows 11 style demo.",
         "EnabledByDefault": true,
         "Id": "willow-dark-blur-aurorae",
         "License": "GPLv3",
-        "Name": "Willow Dark",
+        "Name": "Willow Dark Blur",
         "Version": "0.1"
     }
 }

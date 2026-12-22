@@ -7,13 +7,12 @@
             }
         ],
         "Category": "",
-        "Dependencies": [
-        ],
+        "Dependencies": [],
         "Description": "",
         "EnabledByDefault": true,
         "Id": "willow-light-blur-alt-aurorae",
         "License": "GPLv3",
-        "Name": "Willow Light Alt",
+        "Name": "Willow Light Blur Alt",
         "Version": "0.1"
     }
 }

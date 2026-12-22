@@ -16,7 +16,7 @@ NeoWin is a self-contained KDE Plasma 6 theme repository that replicates a Windo
 
 ## Commands
 
-All operations go through `./install.sh` (bash, `set -euo pipefail`). CI runs `shellcheck` and `python3 scripts/validate-icon-theme.py`.
+All operations go through `./install.sh` (bash, `set -euo pipefail`). CI runs `bash -n`, `shellcheck`, `python3 scripts/validate-icon-theme.py`, and `python3 scripts/validate-aurorae-themes.py`.
 
 ```bash
 ./install.sh install              # Copy assets to ~/.local/share + apply KDE config
@@ -44,7 +44,7 @@ qdbus6 org.kde.KWin /KWin reconfigure
 
 **`install_assets`** copies into XDG dirs:
 - `icons/win11-kde/` → `~/.local/share/icons/NeoWin` (on-disk dir renamed during copy; source dir keeps legacy name)
-- `aurorae/Willow{Dark,Light}Blur{,Alt}/` → `~/.local/share/aurorae/themes/`
+- `aurorae/Willow{Dark,Light}{,Alt,Blur,BlurAlt}/` → `~/.local/share/aurorae/themes/`
 - `cursors/WinSur-{dark,white}-cursors/` → `~/.local/share/icons/`
 - `plasma-theme/Utterly-Round` and `plasma-theme/Utterly-Round-Day` → `~/.local/share/plasma/desktoptheme/`
 - `color-schemes/NeoWin{Dark,Light,Twilight}.colors` → `~/.local/share/color-schemes/`
@@ -55,7 +55,7 @@ qdbus6 org.kde.KWin /KWin reconfigure
 **`apply_config`** writes via `kwriteconfig6` (falls back to `kwriteconfig5`):
 - `kdeglobals [KDE] AutomaticLookAndFeel=true`, `DefaultDarkLookAndFeel=neowin-dark`, `DefaultLightLookAndFeel=neowin-twilight`
 - `kdeglobals [Icons] Theme=NeoWin`, `[KDE] widgetStyle=kvantum`, `[Sounds] Theme=neowin`
-- `kwinrc [org.kde.kdecoration2] library=org.kde.kwin.aurorae.v2`, `theme=__aurorae__svg__WillowDarkBlur`, `BorderSize=NoSides`, `BorderSizeAuto=false`, `ButtonsOnLeft=M`
+- `kwinrc [org.kde.kdecoration2] library=org.kde.kwin.aurorae.v2`, `theme=__aurorae__svg__WillowDark`, `BorderSize=NoSides`, `BorderSizeAuto=false`, `ButtonsOnLeft=M`
 - `kwinrc [TabBox] LayoutName=coverswitch` (Alt+Tab cover switch)
 - `kwinrc [Plugins] blurEnabled=true`, `[Effect-blur] BlurStrength=13`, `[NightColor] Active=true`
 - `plasmarc [Theme] name=Utterly-Round`
@@ -63,7 +63,7 @@ qdbus6 org.kde.KWin /KWin reconfigure
 - Calls `configure_night_color()` to validate the Night Color schedule (see Auto Dark/Light Switching below); only changes `Mode` if the schedule is broken (mode=0 + no transitions).
 - Detects current `daylight` state via `qdbus6 org.kde.KWin.NightLight` and applies `neowin-twilight` or `neowin-dark` accordingly (falls back to dark if no session).
 - Reloads KWin via `qdbus6 org.kde.KWin /KWin reconfigure`, then reloads the `lookandfeelautoswitcher` kded module so it re-evaluates immediately.
-- The dark window decoration is written directly into `kwinrc`; on day switch KDE overrides it from the `neowin-twilight` LAF package (WillowLightBlur).
+- The dark window decoration is written directly into `kwinrc`; on day switch KDE overrides it from the `neowin-twilight` LAF package (WillowLight). Opaque Willow decorations are the default because they do not enable KWin behind-blur. The `*Blur*` variants remain installed as optional decorations.
 
 **`restore_panel`** copies `panel-layout/plasma-org.kde.plasma.desktop-appletsrc` over `~/.config/plasma-org.kde.plasma.desktop-appletsrc`. Not called from `install`.
 
@@ -81,8 +81,12 @@ NeoWin/
 ├── .gitignore
 ├── icons/win11-kde/            # Icon theme (~34k files, based on Windows-Eleven)
 │   └── index.theme             # Name=NeoWin, FollowsColorScheme=true, Inherits=breeze,hicolor
-├── aurorae/                    # Willow Blur window decorations (4 variants)
-│   ├── WillowDarkBlur/
+├── aurorae/                    # Willow window decorations (opaque default + optional blur)
+│   ├── WillowDark/             # Default dark decoration (opaque, Wayland-stable)
+│   ├── WillowDarkAlt/
+│   ├── WillowLight/            # Default light/twilight decoration (opaque, Wayland-stable)
+│   ├── WillowLightAlt/
+│   ├── WillowDarkBlur/         # Optional translucent + KWin behind-blur
 │   ├── WillowDarkBlurAlt/
 │   ├── WillowLightBlur/
 │   └── WillowLightBlurAlt/
@@ -91,8 +95,8 @@ NeoWin/
 │   └── WinSur-white-cursors/
 ├── plasma-theme/Utterly-Round/ # Plasma desktop theme (blur + transparency)
 ├── color-schemes/              # WillowBlur color schemes
-│   ├── NeoWinDark.colors       # Name=NeoWin Dark (WillowDarkBlur palette)
-│   ├── NeoWinLight.colors      # Name=NeoWin Light (WillowLightBlur palette, kept but not auto-switched)
+│   ├── NeoWinDark.colors       # Name=NeoWin Dark (Willow Dark palette)
+│   ├── NeoWinLight.colors      # Name=NeoWin Light (Willow Light palette, kept but not auto-switched)
 │   └── NeoWinTwilight.colors   # Name=NeoWin Twilight (light apps, dark Complementary for panel/dashboard)
 ├── look-and-feel/              # KDE look-and-feel packages for auto switching
 │   ├── neowin-dark/            # Id=neowin-dark, wires up dark cursor/colors/decoration
@@ -339,8 +343,8 @@ Based on [Windows-Eleven](https://github.com/ArcticLinguistics/Windows-Eleven) b
 
 - **Breeze as application style**: Win11 doesn't have a faithful Qt widget style, and Breeze is the most stable/complete. The Windows look comes from icons + decorations + colors + plasma theme.
 - **Utterly-Round for plasma theme**: Chosen for its blur/transparency support, which matches Win11's acrylic/mica aesthetic.
-- **Willow Blur for window decorations**: Closest to Win11's rounded window titlebars with blur effect.
-- **WillowBlur color schemes**: Used instead of Breeze colors because they complement the Willow window decorations.
+- **Willow for window decorations**: Closest to Win11's rounded window titlebars. Opaque `WillowDark` / `WillowLight` are the default because they stay stable on Wayland. The `*Blur*` variants remain available for users who want translucent titlebars with KWin behind-blur.
+- **Willow color schemes**: Used instead of Breeze colors because they complement the Willow window decorations.
 - **Single icon theme for both modes**: The icon theme uses `FollowsColorScheme=true` so one theme works for both light and dark without duplication.
 - **No splash screen**: Intentional — cleaner boot experience.
 - **Panel layout not auto-applied**: Avoids overwriting user's existing panel setup. Must be explicitly restored with `restore-panel`.
@@ -358,7 +362,7 @@ Based on [Windows-Eleven](https://github.com/ArcticLinguistics/Windows-Eleven) b
 ## Upstream Limitations (won't fix here)
 
 - **Systray icons are monochrome by Plasma design.** Volume/network/bluetooth/brightness widgets in Plasma 6 hardcode `*-symbolic` icon names and force `ColorScheme-Text` tinting — colored icons bundled in NeoWin are not used for those widgets. Weather widget is an exception because it renders OpenWeatherMap PNGs directly. Fixing this would require patching Plasma widget sources upstream.
-- **Willow Blur aurorae titlebar flicker on Wayland.** The four bundled Willow variants all use the Blur suffix; KWin recomputes the behind-blur region on every titlebar repaint, which can cause flicker/jitter. This is a KWin+aurorae+blur interaction, not something NeoWin can patch. Workaround: switch to a non-blur aurorae theme (none bundled; would need to be added) or a different decoration engine. Default decoration is unchanged pending a Wayland blur decision.
+- **Optional Willow Blur titlebars can still flicker on Wayland.** The `Willow*Blur*` decorations use a translucent titlebar plus an Aurorae `mask-*` FrameSvg, which makes KWin recompute the behind-blur region on titlebar repaints. That compositor interaction is upstream. NeoWin now bundles opaque `WillowDark`, `WillowDarkAlt`, `WillowLight`, and `WillowLightAlt` and uses them by default, so a normal install gets a stable titlebar on Wayland. Users who want the translucent look can still select a Blur variant in System Settings → Window Decorations.
 - **Desktop clock/widget text on a dark wallpaper with no widget background.** Desktop plasmoids use `colorSet: Kirigami.Theme.Window` → dark text in twilight/light. Utterly-Round-Day gives widgets that *have* a background a light card. Widgets with background disabled still paint text directly on the wallpaper; enable the standard or shadow background in that case. Shadow background adds a drop shadow and inverts text color. Setting Window `ForegroundNormal` to white would break app window text.
 - **Application Dashboard and power/leave menu are dark in twilight mode — this is intentional.** Both inherit `colorSet: Kirigami.Theme.Complementary` from the panel containment. NeoWin's `[Colors:Complementary]` is intentionally dark (required for panel text and lock screen). The `neowin-twilight` LAF embraces this: panel/dashboard dark, app windows light. Making them light would require patching applet QML upstream.
 

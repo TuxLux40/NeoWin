@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "",
+                "Name": "doncsugar"
+            }
+        ],
+        "Category": "",
+        "Dependencies": [],
+        "Description": "Opaque Windows 11 style decoration with alternate buttons. No KWin behind-blur.",
+        "EnabledByDefault": true,
+        "Id": "willow-dark-alt-aurorae",
+        "License": "GPLv3",
+        "Name": "Willow Dark Alt",
+        "Version": "0.1"
+    }
+}

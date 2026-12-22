@@ -18,7 +18,7 @@ LayoutName=coverswitch
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae.v2
-theme=__aurorae__svg__WillowDarkBlur
+theme=__aurorae__svg__WillowDark
 
 [plasmarc][Theme]
 name=Utterly-Round
