@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Run shellcheck
+        run: |
+          shellcheck -x install.sh kvantum-sync/neowin-kvantum-sync
+          mapfile -t extra < <(git ls-files '*.sh')
+          if [ "${#extra[@]}" -gt 0 ]; then
+            shellcheck -x "${extra[@]}"
+          fi
+
+      - name: Validate icon theme
+        run: python3 scripts/validate-icon-theme.py

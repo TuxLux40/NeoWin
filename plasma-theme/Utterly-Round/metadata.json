@@ -15,9 +15,8 @@
         "Name": "Utterly-Round",
         "Description": "A rounded theme for Plasma with transparency and blur that follows all color scheme",
         "Id": "Utterly-Round",
-        "Version": "2.1",
+        "Version": "2.2",
         "License": "GPL-2.0+",
-        "X-KPackage-Dependencies": [
-        ]
+        "X-KPackage-Dependencies": []
     }
 }
