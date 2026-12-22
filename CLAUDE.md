@@ -16,7 +16,7 @@ NeoWin is a self-contained KDE Plasma 6 theme repository that replicates a Windo
 
 ## Commands
 
-All operations go through `./install.sh` (bash, `set -euo pipefail`). No build system, no tests, no linter.
+All operations go through `./install.sh` (bash, `set -euo pipefail`). CI runs `shellcheck` and `python3 scripts/validate-icon-theme.py`.
 
 ```bash
 ./install.sh install              # Copy assets to ~/.local/share + apply KDE config
@@ -46,7 +46,7 @@ qdbus6 org.kde.KWin /KWin reconfigure
 - `icons/win11-kde/` → `~/.local/share/icons/NeoWin` (on-disk dir renamed during copy; source dir keeps legacy name)
 - `aurorae/Willow{Dark,Light}Blur{,Alt}/` → `~/.local/share/aurorae/themes/`
 - `cursors/WinSur-{dark,white}-cursors/` → `~/.local/share/icons/`
-- `plasma-theme/Utterly-Round` → `~/.local/share/plasma/desktoptheme/`
+- `plasma-theme/Utterly-Round` and `plasma-theme/Utterly-Round-Day` → `~/.local/share/plasma/desktoptheme/`
 - `color-schemes/NeoWin{Dark,Light,Twilight}.colors` → `~/.local/share/color-schemes/`
 - `look-and-feel/neowin-{dark,light,twilight}/` → `~/.local/share/plasma/look-and-feel/`
 - `sounds/win11-kde/` → `~/.local/share/sounds/neowin`
@@ -257,18 +257,16 @@ Utterly-Round's metadata declares `"follows all color scheme"` — its SVG files
 - `neowin-dark` and `neowin-twilight` also ship `contents/lockscreen/` — twilight copies from dark since the lockscreen is intentionally dark in twilight mode (no patch fight needed).
 - Maintenance: when Plasma updates the lockscreen QML, diff the stock files and re-apply the tiny patch to `neowin-light`, then re-copy to `neowin-dark` and `neowin-twilight` (and update this note with the Plasma version tested).
 
-**`plasma-theme/Utterly-Round/colors` ships dark ON PURPOSE (keeps the whole shell dark):**
+**Night uses `Utterly-Round` with a dark `colors` file. Day/twilight uses `Utterly-Round-Day`:**
 - Plasma 6 paints the **panel background** from `[Colors:Window]`, which is light in NeoWinTwilight.
-  Restarting plasmashell does not change this — it is by Plasma design. The dashboard/logout were
-  always dark (they use `Complementary`), but the panel background followed `Window` and stayed light.
-- The `colors` file overrides **all** Plasma-theme SVG colors (Layer B) to the dark palette for BOTH
-  modes. App windows (Layer A, from `kdeglobals`) are unaffected and stay light in twilight.
-- This is correct now: NeoWin only auto-switches between **dark** (night) and **twilight** (day), and
-  the panel/shell should be dark in *both*. The pure-light `neowin-light` is not auto-used.
-- The file is a copy of `NeoWinDark.colors`. `install.sh` installs it with the theme (does NOT delete it).
-- Tradeoff (accepted): desktop plasmoids with a widget background enabled get a dark bg + dark text in
-  twilight (text is Layer A `[Colors:Window]=26,26,26`). Pre-existing known limitation; panel text is
-  fine because panel plasmoids use `Complementary` (white). See Upstream Limitations.
+- `Utterly-Round/colors` stays a dark copy of `NeoWinDark.colors` so the night shell is dark.
+- `Utterly-Round-Day` ships twilight-like Window colors so desktop widget cards are light with dark
+  text. Panel, tooltip, and dialog chrome in that theme are hardcoded dark (`#191919`) so the shell
+  stays dark in twilight. Complementary stays dark for panel text and the lock screen.
+- Both themes enable `[ContrastEffect]` in `plasmarc`.
+- Look-and-feel defaults: `neowin-dark` → `Utterly-Round`; `neowin-light` and `neowin-twilight` →
+  `Utterly-Round-Day`.
+- Do not delete either `colors` file. Do not set Window `ForegroundNormal` to white in light/twilight.
 
 ### Common Changes Guide
 
@@ -314,7 +312,7 @@ Config keys written to `kdeglobals [KDE]`:
 2. Calls `configure_night_color()` to check if NightLight has a working schedule:
    - If transitions are already scheduled → leaves Night Color untouched
    - If mode is non-zero (user set up location or fixed times) → leaves it untouched
-   - If mode=0 with no transitions (geoclue broken) → prompts: install geoclue2, use fixed times 07:00/19:00, or skip
+   - If mode=0 with no transitions → detect whether geoclue2 is installed, warn if it is missing, never write `Mode=0`, and prompt: install geoclue2, fixed times, leave manual location, or skip. Non-interactive installs apply fixed times.
 3. Queries `org.kde.KWin.NightLight.daylight` via D-Bus and applies `neowin-twilight` or `neowin-dark` to match current time (falls back to dark if no session)
 4. Reloads the `lookandfeelautoswitcher` kded module so it re-evaluates immediately
 
@@ -354,14 +352,14 @@ Based on [Windows-Eleven](https://github.com/ArcticLinguistics/Windows-Eleven) b
 - Sound event names in `stereo/` map freedesktop event names → Win11 `.wav` files from `originals/`. Verify semantic alignment when editing (e.g. `power-unplug` → Windows Hardware Remove, **not** Ringout).
 - The repo is ~181MB due to bundled assets (icons are the biggest chunk at ~143MB).
 - `config/` directory contains reference snapshots, not actively used by the installer.
-- Auto dark/light switching requires a working Night Color schedule. `Mode=0` (automatic location) needs `geoclue` installed; without it, `daylight` stays `false` permanently and the autoswitcher never fires. Installer detects and prompts for this. Use `Mode=1` (manual lat/lon) or `Mode=2` (fixed times) as alternatives — both work without geoclue.
+- Auto dark/light switching requires a working Night Color schedule. `Mode=0` (automatic location) needs `geoclue` installed; without it, `daylight` stays `false` permanently and the autoswitcher never fires. The installer detects a missing geoclue2 package, warns, and never writes `Mode=0`. Use `Mode=1` (manual lat/lon) or `Mode=2` (fixed times) as alternatives — both work without geoclue.
 - Lock screen clock color: see the "Lock screen always uses a dedicated QML override" section above (color scheme Complementary + LAF-shipped LockScreenUi.qml patch). The color-only attempt (commit 42548c4a) was insufficient on its own.
 
 ## Upstream Limitations (won't fix here)
 
 - **Systray icons are monochrome by Plasma design.** Volume/network/bluetooth/brightness widgets in Plasma 6 hardcode `*-symbolic` icon names and force `ColorScheme-Text` tinting — colored icons bundled in NeoWin are not used for those widgets. Weather widget is an exception because it renders OpenWeatherMap PNGs directly. Fixing this would require patching Plasma widget sources upstream.
-- **Willow Blur aurorae titlebar flicker on Wayland.** The four bundled Willow variants all use the Blur suffix; KWin recomputes the behind-blur region on every titlebar repaint, which can cause flicker/jitter. This is a KWin+aurorae+blur interaction, not something NeoWin can patch. Workaround: switch to a non-blur aurorae theme (none bundled; would need to be added) or a different decoration engine.
-- **Desktop clock/widget text unreadable on dark wallpaper without widget background (twilight mode).** Desktop plasmoids use `colorSet: Kirigami.Theme.Window` → `[Colors:Window].ForegroundNormal = 26,26,26` (dark text). Without a widget background on a dark wallpaper, the text is invisible. Workaround: enable the widget background, or use a light wallpaper in day mode. Setting `ForegroundNormal` to white would break all app window text.
+- **Willow Blur aurorae titlebar flicker on Wayland.** The four bundled Willow variants all use the Blur suffix; KWin recomputes the behind-blur region on every titlebar repaint, which can cause flicker/jitter. This is a KWin+aurorae+blur interaction, not something NeoWin can patch. Workaround: switch to a non-blur aurorae theme (none bundled; would need to be added) or a different decoration engine. Default decoration is unchanged pending a Wayland blur decision.
+- **Desktop clock/widget text on a dark wallpaper with no widget background.** Desktop plasmoids use `colorSet: Kirigami.Theme.Window` → dark text in twilight/light. Utterly-Round-Day gives widgets that *have* a background a light card. Widgets with background disabled still paint text directly on the wallpaper; enable the standard or shadow background in that case. Shadow background adds a drop shadow and inverts text color. Setting Window `ForegroundNormal` to white would break app window text.
 - **Application Dashboard and power/leave menu are dark in twilight mode — this is intentional.** Both inherit `colorSet: Kirigami.Theme.Complementary` from the panel containment. NeoWin's `[Colors:Complementary]` is intentionally dark (required for panel text and lock screen). The `neowin-twilight` LAF embraces this: panel/dashboard dark, app windows light. Making them light would require patching applet QML upstream.
 
 ## Goals & Intentions

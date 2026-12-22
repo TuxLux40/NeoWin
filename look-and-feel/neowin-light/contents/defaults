@@ -21,7 +21,7 @@ library=org.kde.kwin.aurorae.v2
 theme=__aurorae__svg__WillowLightBlur
 
 [plasmarc][Theme]
-name=Utterly-Round
+name=Utterly-Round-Day
 
 [ksplashrc][KSplash]
 Engine=none

@@ -26,7 +26,7 @@ All bundled components are free software; none were modified beyond packaging (t
 | **Window Decoration** | Willow Dark Blur | Willow Light Blur | doncsugar | [2134749](https://store.kde.org/p/2134749) · [2134747](https://store.kde.org/p/2134747) | GPL-3.0 |
 | **Icons** | NeoWin (adapts via color scheme) | ← same | zayronXIO | [1977340](https://store.kde.org/p/1977340) · [GitHub](https://github.com/ArcticLinguistics/Windows-Eleven) | AGPL-3.0 |
 | **Application Style** | Breeze | Breeze | KDE | shipped with Plasma | LGPL-2.0+ |
-| **Plasma Style** | Utterly-Round (transparent + blur, follows color scheme) | ← same | himdek (Himprakash Deka) | [1901768](https://store.kde.org/p/1901768) · [GitHub](https://github.com/HimDek/Utterly-Round-Plasma-Style) | GPL-2.0-or-later |
+| **Plasma Style** | Utterly-Round (dark shell) | Utterly-Round-Day (light widget cards, dark panel) | himdek (Himprakash Deka) | [1901768](https://store.kde.org/p/1901768) · [GitHub](https://github.com/HimDek/Utterly-Round-Plasma-Style) | GPL-2.0-or-later |
 | **Color Scheme** | NeoWin Dark | NeoWin Light | TuxLux40 | this repo | GPL-3.0-or-later |
 | **Cursors** | WinSur Dark | WinSur White | yeyushengfan258 | [1423341](https://store.kde.org/p/1423341) · [1381566](https://store.kde.org/p/1381566) | GPL-3.0 |
 | **Sound Theme** | Win11 | ← same | Microsoft Corp. | various free download sites | see [disclaimer](#sound-samples-disclaimer) |
@@ -62,9 +62,31 @@ cd ~/git/NeoWin
 
 ## Auto Dark/Light Switching
 
-The installer enables KDE's built-in `AutomaticLookAndFeel` feature, which automatically switches between the dark and light variants. You can adjust the schedule in:
+The installer enables KDE's built-in `AutomaticLookAndFeel` feature, which switches between `neowin-dark` at night and `neowin-twilight` during the day. You can adjust the schedule in:
 
-> **System Settings → Colors & Themes → Behavior**
+> **System Settings → Colors & Themes → Night Color**
+
+Night Color **Mode=0** (automatic location) needs the `geoclue` / geoclue2 service. If that package is missing, `install.sh` warns and does **not** write `Mode=0`. Safe alternatives that work without geoclue2:
+
+- **Fixed times** (`Mode=2`) — sunrise 07:00 / sunset 19:00 by default
+- **Manual location** (`Mode=1`) — set latitude and longitude in Night Color settings
+
+A non-interactive install applies fixed times when `Mode=0` has no working schedule, so switching is not left silently stuck.
+
+---
+
+## Desktop widget readability
+
+Desktop plasmoids (clock, notes, and similar) use the window text color. In day/twilight mode that color is dark, so text disappears on a dark wallpaper when the widget has no background.
+
+NeoWin now installs **Utterly-Round-Day** for light and twilight look-and-feel packages. Desktop widget cards use a light background with dark text, while the panel stays dark. The plasma theme also enables the Background Contrast effect.
+
+If a widget is still hard to read over the wallpaper:
+
+1. Right-click the widget → **Background** → enable the standard background, or
+2. Choose the **shadow** background, which adds a drop shadow and inverts the text color.
+
+Do not set `[Colors:Window] ForegroundNormal` to white in the light or twilight color schemes — that value is also used by application windows.
 
 ---
 
@@ -89,6 +111,7 @@ The NeoWin icon theme is based on [Windows-Eleven](https://github.com/ArcticLing
 - Full sidebar coverage for Dolphin, Discover, System Settings
 - `FollowsColorScheme=true` — symbolic icons automatically adapt to light/dark
 - Falls back to Breeze → hicolor for any remaining gaps
+- Validate locally with `python3 scripts/validate-icon-theme.py`
 
 ---
 
@@ -99,6 +122,7 @@ The NeoWin icon theme is based on [Windows-Eleven](https://github.com/ArcticLing
 | **Desktop** | KDE Plasma 6 (Qt 6 / KF6) |
 | **Session** | Wayland or X11 |
 | **Tools** | `kwriteconfig6`, `kbuildsycoca6`, `lookandfeeltool` (or `plasma-apply-lookandfeel`), `qdbus6` — all shipped with Plasma 6 |
+| **Night Color location** | `geoclue` / geoclue2 is required only for automatic location (`Mode=0`). Fixed times and manual location work without it |
 
 ---
 

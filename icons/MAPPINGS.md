@@ -63,6 +63,14 @@ See: https://pointieststick.com/2023/08/12/how-all-this-icon-stuff-is-going-to-w
   - These follow the exact same minimal symlink pattern used in previous successful fixes (e.g. 955a3f1d).
 - Recommendation (still valid): Choose a canonical home (probably `places/` for the larger "Recent" sidebar use-case + good colored versions), then use symlinks from `actions/` where needed. Remove or replace lower-quality duplicates in a follow-up cleanup pass.
 
+**Follow-up audit (issue #5)**:
+- Repaired broken `@2x` relative symlinks that walked above the theme root (`../../../…` from `actions@2x/<size>/`).
+- Repointed context-root aliases (`actions/recentdocuments.svg`, `places@2x/recentfiles.svg`, and similar) at the sized canonical files.
+- `view-history` no longer aliases `edit-find`; it now points at `deep-history`.
+- Added missing `recentlocations` / `folder-recent` slots under `actions/`, `edit-rename-symbolic`, `help-contents` at `@2x/24`, and `sidebar-show` / `sidebar-hide` at 16/22/24.
+- Replaced the identical `places/16/folder-new.svg` real-file duplicate with a symlink to `actions/16/folder-new.svg`. Non-identical `folder-new` / `user-trash` copies in other sizes were left in place because the artwork differs by context.
+- CI runs `python3 scripts/validate-icon-theme.py`.
+
 ### Status / Systray Icons (battery, weather)
 
 **Audit findings (June 2026)**:
@@ -87,6 +95,8 @@ Standard freedesktop + heavy KDE usage:
 - Common extensions: `overflow-menu`, `sidebar-show/hide`, `tab-new`, `window-close`, `zoom-in/out`
 
 Many of these should live primarily in `actions/` (all sizes + symbolic).
+
+**Coverage after the issue #5 audit:** core edit/document/navigation actions are present in `actions/{16,22,24}` and, where Plasma 6 requests them, `actions/symbolic`. `edit-rename-symbolic` maps to `document-edit-symbolic`. `help-contents` at 24px and `@2x/24` resolves to the scalable help icon.
 
 ### Other High-Value Areas
 - App launchers & `.desktop` Icon= values (especially `org.kde.*` modern names + legacy short names)

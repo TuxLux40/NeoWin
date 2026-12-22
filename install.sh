@@ -57,10 +57,77 @@ _apply_laf_for_time() {
     info "Applied ${laf} for current time of day"
 }
 
+# Return 0 when a geoclue2 daemon looks installed/available.
+_geoclue_available() {
+    local path
+    if command -v geoclue >/dev/null 2>&1; then
+        return 0
+    fi
+    for path in \
+        /usr/libexec/geoclue \
+        /usr/lib/geoclue/geoclue \
+        /usr/libexec/geoclue-2.0/geoclue \
+        /usr/lib/geoclue-2.0/demos/agent \
+        /usr/lib/geoclue2/geoclue
+    do
+        [ -x "$path" ] && return 0
+    done
+    [ -f /usr/share/dbus-1/system-services/org.freedesktop.GeoClue2.service ] && return 0
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl list-unit-files geoclue.service 2>/dev/null | grep -q '^geoclue\.service' && return 0
+    fi
+    return 1
+}
+
+_apply_fixed_night_times() {
+    local kw="$1"
+    # Mode 2 = fixed times. Never write Mode=0 here: automatic location is
+    # only safe when geoclue2 is present and actually providing a schedule.
+    $kw --file kwinrc --group NightColor --key Mode 2
+    $kw --file kwinrc --group Times --key SunriseStart "07:00:00"
+    $kw --file kwinrc --group Times --key SunsetStart "19:00:00"
+    ok "Night Color set to fixed times (sunrise 07:00, sunset 19:00)"
+    info "Adjust in System Settings → Night Color"
+}
+
+_install_geoclue() {
+    if command -v pacman >/dev/null 2>&1; then
+        info "Installing geoclue..."
+        sudo pacman -S --needed --noconfirm geoclue || true
+    elif command -v apt-get >/dev/null 2>&1; then
+        info "Installing geoclue2..."
+        sudo apt-get install -y geoclue-2.0 || true
+    elif command -v dnf >/dev/null 2>&1; then
+        info "Installing geoclue2..."
+        sudo dnf install -y geoclue2 || true
+    else
+        warn "Install geoclue2 manually for your distro, then re-run the installer."
+        return 1
+    fi
+}
+
+_poke_night_color_schedule() {
+    qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    systemctl --user try-reload-or-restart plasma-knighttimed.service 2>/dev/null || true
+    local attempt scheduled="0"
+    for attempt in 1 2 3 4 5; do
+        scheduled=$(qdbus6 org.kde.KWin.NightLight /org/kde/KWin/NightLight \
+            org.kde.KWin.NightLight.scheduledTransitionDateTime 2>/dev/null || echo "0")
+        if [ "${scheduled:-0}" != "0" ]; then
+            ok "Night Color schedule became active"
+            return 0
+        fi
+        if [ "$attempt" -lt 5 ]; then
+            sleep 1
+        fi
+    done
+    return 1
+}
+
 # Ensure Night Color is enabled and has a working schedule.
 # Leaves the existing mode untouched if transitions are already scheduled.
-# If mode=0 (automatic) and geoclue is not providing location, prompts for
-# an alternative rather than silently leaving switching broken.
+# Never writes Mode=0. If automatic location cannot work, warn and offer
+# a safe alternative instead of leaving switching silently broken.
 configure_night_color() {
     local kw="$1"
     $kw --file kwinrc --group NightColor --key Active --type bool true
@@ -86,45 +153,59 @@ configure_night_color() {
     fi
 
     # mode=0 with no scheduled transition: automatic location detection failed
-    warn "Night Color is in automatic mode but has no active schedule."
-    warn "geoclue2 may not be installed — dark/light auto-switching won't work without it."
+    if _geoclue_available; then
+        warn "Night Color is in automatic mode (Mode=0) but has no active schedule."
+        warn "geoclue2 is installed, but KWin has not received a location fix yet."
+    else
+        warn "Night Color is in automatic mode (Mode=0), but geoclue2 is not installed."
+        warn "Mode=0 needs geoclue2. Without it, daylight stays false and dark/light switching never runs."
+        warn "The installer will not write Mode=0."
+    fi
     echo ""
-    echo "  [1] Install geoclue2  (automatic location — recommended)"
-    echo "  [2] Fixed times       (sunrise 07:00, sunset 19:00 — adjust in System Settings)"
-    echo "  [3] Skip              (configure manually: System Settings → Night Color)"
+    echo "  Night Color options:"
+    echo "  [1] Install geoclue2     automatic location (needs a working location provider)"
+    echo "  [2] Fixed times          sunrise 07:00, sunset 19:00 (works without geoclue2)"
+    echo "  [3] Manual location      keep Mode=0 unchanged; set latitude/longitude in System Settings"
+    echo "  [4] Skip                 leave the current Night Color settings untouched"
+    echo ""
+    echo "  Other safe choices: System Settings → Night Color → Manual location (Mode=1)"
+    echo "  or Fixed times (Mode=2). Automatic location (Mode=0) requires geoclue2."
     echo ""
 
-    local choice="3"
+    local choice="4"
     if [ -t 0 ]; then
-        read -rp "Choose [1/2/3]: " choice
+        read -rp "Choose [1/2/3/4]: " choice
     else
-        info "Non-interactive — skipping Night Color setup; configure manually."
+        warn "Non-interactive session: applying fixed times so auto-switching can work."
+        _apply_fixed_night_times "$kw"
+        return
     fi
 
-    case "${choice:-3}" in
+    case "${choice:-4}" in
         1)
-            if command -v pacman &>/dev/null; then
-                info "Installing geoclue..."
-                sudo pacman -S --needed --noconfirm geoclue 2>/dev/null || true
-            elif command -v apt-get &>/dev/null; then
-                info "Installing geoclue2..."
-                sudo apt-get install -y geoclue-2.0 2>/dev/null || true
-            elif command -v dnf &>/dev/null; then
-                info "Installing geoclue2..."
-                sudo dnf install -y geoclue2 2>/dev/null || true
-            else
-                info "Install geoclue2 manually for your distro"
+            if _install_geoclue; then
+                if _geoclue_available; then
+                    info "geoclue2 is available; asking KWin to refresh the Night Color schedule..."
+                    if ! _poke_night_color_schedule; then
+                        warn "geoclue2 is installed, but Night Color still has no schedule."
+                        warn "Log out and back in, or switch to fixed times / manual location."
+                    fi
+                else
+                    warn "geoclue2 still does not look installed. Night Color Mode=0 will not switch themes."
+                    warn "Use fixed times or manual location if automatic switching stays stuck."
+                fi
             fi
             ;;
         2)
-            $kw --file kwinrc --group NightColor --key Mode 2
-            $kw --file kwinrc --group Times --key SunriseStart "07:00:00"
-            $kw --file kwinrc --group Times --key SunsetStart "19:00:00"
-            ok "Night Color set to fixed times (sunrise 07:00, sunset 19:00)"
-            info "Adjust in System Settings → Night Color"
+            _apply_fixed_night_times "$kw"
+            ;;
+        3)
+            info "Leaving Mode=0 unchanged. Set a manual location in System Settings → Night Color."
+            info "Until a schedule exists, dark/light auto-switching will not run."
             ;;
         *)
-            info "Skipped — configure Night Color manually in System Settings"
+            warn "Skipped Night Color setup. Mode=0 without a schedule will not auto-switch."
+            info "Configure System Settings → Night Color (fixed times or manual location work without geoclue2)."
             ;;
     esac
 }
@@ -143,7 +224,7 @@ install_assets() {
     info "Installing Willow Blur window decorations..."
     mkdir -p "${AURORAE_DIR}"
     for theme in WillowDarkBlur WillowDarkBlurAlt WillowLightBlur WillowLightBlurAlt; do
-        rm -rf "${AURORAE_DIR}/${theme}"
+        rm -rf "${AURORAE_DIR:?}/${theme}"
         cp -a "${SCRIPT_DIR}/aurorae/${theme}" "${AURORAE_DIR}/${theme}"
     done
     ok "Window decorations installed"
@@ -151,16 +232,17 @@ install_assets() {
     # Cursors
     info "Installing WinSur cursor themes..."
     for cursor in WinSur-dark-cursors WinSur-white-cursors; do
-        rm -rf "${CURSOR_DIR}/${cursor}"
+        rm -rf "${CURSOR_DIR:?}/${cursor}"
         cp -a "${SCRIPT_DIR}/cursors/${cursor}" "${CURSOR_DIR}/${cursor}"
     done
     ok "Cursor themes installed"
 
-    # Plasma desktop theme
+    # Plasma desktop theme (dark shell + day variant for light widget cards)
     info "Installing Utterly-Round plasma theme..."
     mkdir -p "${PLASMA_THEME_DIR}"
-    rm -rf "${PLASMA_THEME_DIR}/Utterly-Round"
+    rm -rf "${PLASMA_THEME_DIR}/Utterly-Round" "${PLASMA_THEME_DIR}/Utterly-Round-Day"
     cp -a "${SCRIPT_DIR}/plasma-theme/Utterly-Round" "${PLASMA_THEME_DIR}/Utterly-Round"
+    cp -a "${SCRIPT_DIR}/plasma-theme/Utterly-Round-Day" "${PLASMA_THEME_DIR}/Utterly-Round-Day"
     ok "Plasma theme installed"
 
     # Color schemes
@@ -180,9 +262,9 @@ install_assets() {
     cp -a "${SCRIPT_DIR}/look-and-feel/neowin-twilight" "${LAF_DIR}/"
     ok "Look-and-feel packages installed"
 
-    # Utterly-Round ships a dark `colors` file (copied above with the theme) so the
-    # Plasma shell — panel, popups, dashboard, logout — stays dark in BOTH used modes
-    # (dark + twilight) while app windows follow the KDE scheme. Do NOT delete it.
+    # Utterly-Round keeps a dark `colors` file so the night shell stays dark.
+    # Utterly-Round-Day uses light Window colors for desktop widget cards, with
+    # panel/tooltip/dialog chrome hardcoded dark. Do not delete either colors file.
 
     # Kvantum themes (both variants for auto light/dark switching)
     info "Installing NeoWin Kvantum themes..."
@@ -249,8 +331,13 @@ apply_config() {
     $kw --file kwinrc --group org.kde.kdecoration2 --key BorderSize "NoSides"
     $kw --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto "false"
     $kw --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft "M"
-    # Plasma theme
-    $kw --file plasmarc --group Theme --key name "Utterly-Round"
+    # Plasma theme — day/twilight uses the Day variant so desktop widgets keep contrast
+    local plasma_theme="Utterly-Round"
+    local is_day=""
+    is_day=$(qdbus6 org.kde.KWin.NightLight /org/kde/KWin/NightLight \
+        org.kde.KWin.NightLight.daylight 2>/dev/null || echo "false")
+    [ "$is_day" = "true" ] && plasma_theme="Utterly-Round-Day"
+    $kw --file plasmarc --group Theme --key name "$plasma_theme"
     # Splash screen: none
     $kw --file ksplashrc --group KSplash --key Engine "none"
     $kw --file ksplashrc --group KSplash --key Theme "None"
@@ -321,7 +408,7 @@ _kill_kvantum_apps() {
     # plugin loaded so they restart with the new theme. Skip session-critical
     # services that would break the desktop if killed.
     local kvantum_lib
-    kvantum_lib=$(find /usr/lib /usr/lib64 2>/dev/null \
+    kvantum_lib=$(find /usr/lib /usr/lib64 \
         -name 'kvantum.so' -path '*/styles/*' 2>/dev/null | head -1)
     if [ -n "$kvantum_lib" ] && command -v lsof &>/dev/null; then
         local skip_procs
@@ -372,10 +459,10 @@ uninstall() {
 
     rm -rf "${ICON_DIR}/NeoWin"
     for theme in WillowDarkBlur WillowDarkBlurAlt WillowLightBlur WillowLightBlurAlt; do
-        rm -rf "${AURORAE_DIR}/${theme}"
+        rm -rf "${AURORAE_DIR:?}/${theme}"
     done
     rm -rf "${CURSOR_DIR}/WinSur-dark-cursors" "${CURSOR_DIR}/WinSur-white-cursors"
-    rm -rf "${PLASMA_THEME_DIR}/Utterly-Round"
+    rm -rf "${PLASMA_THEME_DIR}/Utterly-Round" "${PLASMA_THEME_DIR}/Utterly-Round-Day"
     rm -f "${COLOR_DIR}/NeoWinDark.colors" "${COLOR_DIR}/NeoWinLight.colors" "${COLOR_DIR}/NeoWinTwilight.colors"
     rm -rf "${LAF_DIR}/neowin-dark" "${LAF_DIR}/neowin-light" "${LAF_DIR}/neowin-twilight"
     rm -rf "${SOUND_DIR}/neowin"
