@@ -23,7 +23,7 @@ All bundled components are free software; none were modified beyond packaging (t
 
 | Component | Dark | Light | Author | Source | License |
 |---|---|---|---|---|---|
-| **Window Decoration** | Willow Dark Blur | Willow Light Blur | doncsugar | [2134749](https://store.kde.org/p/2134749) · [2134747](https://store.kde.org/p/2134747) | GPL-3.0 |
+| **Window Decoration** | Willow Dark (opaque default) | Willow Light (opaque default) | doncsugar | [willow-theme](https://github.com/doncsugar/willow-theme) · blur variants [2134749](https://store.kde.org/p/2134749) · [2134747](https://store.kde.org/p/2134747) | GPL-3.0 |
 | **Icons** | NeoWin (adapts via color scheme) | ← same | zayronXIO | [1977340](https://store.kde.org/p/1977340) · [GitHub](https://github.com/ArcticLinguistics/Windows-Eleven) | AGPL-3.0 |
 | **Application Style** | Breeze | Breeze | KDE | shipped with Plasma | LGPL-2.0+ |
 | **Plasma Style** | Utterly-Round (dark shell) | Utterly-Round-Day (light widget cards, dark panel) | himdek (Himprakash Deka) | [1901768](https://store.kde.org/p/1901768) · [GitHub](https://github.com/HimDek/Utterly-Round-Plasma-Style) | GPL-2.0-or-later |
@@ -59,6 +59,15 @@ cd ~/git/NeoWin
 ```
 
 ---
+
+## Window decorations
+
+NeoWin installs eight Willow Aurorae themes:
+
+- **Default (Wayland-stable):** `Willow Dark` at night and `Willow Light` during the day. These titlebars are opaque and do not enable KWin behind-blur.
+- **Optional:** `Willow Dark Blur`, `Willow Light Blur`, and the Alt button variants. The Blur themes keep the translucent titlebar look, but KWin may flicker or jitter those titlebars on Wayland.
+
+To use a Blur variant, open **System Settings → Colors & Themes → Window Decorations** and select it. Re-running `./install.sh install` restores the opaque defaults.
 
 ## Auto Dark/Light Switching
 
@@ -112,6 +121,7 @@ The NeoWin icon theme is based on [Windows-Eleven](https://github.com/ArcticLing
 - `FollowsColorScheme=true` — symbolic icons automatically adapt to light/dark
 - Falls back to Breeze → hicolor for any remaining gaps
 - Validate locally with `python3 scripts/validate-icon-theme.py`
+- Validate window decorations with `python3 scripts/validate-aurorae-themes.py`
 
 ---
 

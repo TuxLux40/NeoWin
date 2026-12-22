@@ -220,14 +220,16 @@ install_assets() {
     cp -a "${SCRIPT_DIR}/icons/win11-kde" "${ICON_DIR}/NeoWin"
     ok "Icon theme installed"
 
-    # Aurorae window decorations
-    info "Installing Willow Blur window decorations..."
+    # Aurorae window decorations: opaque Willow is the Wayland-stable default.
+    # Blur variants stay installed so they can be selected in System Settings.
+    info "Installing Willow window decorations..."
     mkdir -p "${AURORAE_DIR}"
-    for theme in WillowDarkBlur WillowDarkBlurAlt WillowLightBlur WillowLightBlurAlt; do
+    for theme in WillowDark WillowDarkAlt WillowLight WillowLightAlt \
+                 WillowDarkBlur WillowDarkBlurAlt WillowLightBlur WillowLightBlurAlt; do
         rm -rf "${AURORAE_DIR:?}/${theme}"
         cp -a "${SCRIPT_DIR}/aurorae/${theme}" "${AURORAE_DIR}/${theme}"
     done
-    ok "Window decorations installed"
+    ok "Window decorations installed (opaque Willow default; Blur variants optional)"
 
     # Cursors
     info "Installing WinSur cursor themes..."
@@ -325,9 +327,9 @@ apply_config() {
     $kw --file kdeglobals --group Icons --key Theme "NeoWin"
     # Widget style — Breeze
     $kw --file kdeglobals --group KDE --key widgetStyle "Breeze"
-    # Window decoration (dark default — KDE switches this with the look-and-feel)
+    # Window decoration (opaque dark default — KDE switches this with the look-and-feel)
     $kw --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.aurorae.v2"
-    $kw --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__WillowDarkBlur"
+    $kw --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__WillowDark"
     $kw --file kwinrc --group org.kde.kdecoration2 --key BorderSize "NoSides"
     $kw --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto "false"
     $kw --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft "M"
@@ -458,7 +460,8 @@ uninstall() {
     info "Uninstalling NeoWin theme..."
 
     rm -rf "${ICON_DIR}/NeoWin"
-    for theme in WillowDarkBlur WillowDarkBlurAlt WillowLightBlur WillowLightBlurAlt; do
+    for theme in WillowDark WillowDarkAlt WillowLight WillowLightAlt \
+                 WillowDarkBlur WillowDarkBlurAlt WillowLightBlur WillowLightBlurAlt; do
         rm -rf "${AURORAE_DIR:?}/${theme}"
     done
     rm -rf "${CURSOR_DIR}/WinSur-dark-cursors" "${CURSOR_DIR}/WinSur-white-cursors"

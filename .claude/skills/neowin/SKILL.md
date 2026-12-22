@@ -3,7 +3,7 @@ name: neowin
 description: >
   NeoWin repo skill — work on the NeoWin KDE Plasma 6 Windows 11 theme. Covers
   everything needed to contribute to this repo: installer internals, Plasma Style
-  (Utterly-Round SVGs), Aurorae window decorations (Willow Blur), icon theme
+  (Utterly-Round SVGs), Aurorae window decorations (Willow, opaque default), icon theme
   (win11-kde), color schemes (NeoWinDark/Light), look-and-feel packages, sound
   theme, KWin effects, and the auto dark/light switching system. Also covers
   translating Windows 11 Fluent Design tokens (Mica, Acrylic, accent, elevation,
@@ -27,7 +27,11 @@ Everything ships in this repo. One installer, no build system.
 NeoWin/
 ├── install.sh                  # All operations go through here
 ├── icons/win11-kde/            # Icon theme (~34k files) → installed as "NeoWin"
-├── aurorae/                    # 4 Willow Blur window decoration variants
+├── aurorae/                    # Willow window decorations (opaque default + optional blur)
+│   ├── WillowDark/
+│   ├── WillowDarkAlt/
+│   ├── WillowLight/
+│   ├── WillowLightAlt/
 │   ├── WillowDarkBlur/
 │   ├── WillowDarkBlurAlt/
 │   ├── WillowLightBlur/
@@ -47,7 +51,7 @@ NeoWin/
 
 Install locations after `./install.sh install`:
 - Icons → `~/.local/share/icons/NeoWin`
-- Aurorae → `~/.local/share/aurorae/themes/Willow{Dark,Light}Blur{,Alt}/`
+- Aurorae → `~/.local/share/aurorae/themes/Willow{Dark,Light}{,Alt,Blur,BlurAlt}/`
 - Cursors → `~/.local/share/icons/WinSur-{dark,white}-cursors/`
 - Plasma theme → `~/.local/share/plasma/desktoptheme/Utterly-Round/`
 - Color schemes → `~/.local/share/color-schemes/NeoWin{Dark,Light}.colors`
@@ -85,7 +89,7 @@ qdbus6 org.kde.KWin /KWin reconfigure
 `apply_config()` — writes via `kwriteconfig6`:
 - `kdeglobals [KDE] AutomaticLookAndFeel=true`, `DefaultDarkLookAndFeel=neowin-dark`, `DefaultLightLookAndFeel=neowin-light`
 - `kdeglobals [Icons] Theme=NeoWin`, `[KDE] widgetStyle=Breeze`, `[Sounds] Theme=neowin`
-- `kwinrc [org.kde.kdecoration2] library=org.kde.kwin.aurorae.v2`, `theme=__aurorae__svg__WillowDarkBlur`, `BorderSize=NoSides`, `BorderSizeAuto=false`, `ButtonsOnLeft=M`
+- `kwinrc [org.kde.kdecoration2] library=org.kde.kwin.aurorae.v2`, `theme=__aurorae__svg__WillowDark`, `BorderSize=NoSides`, `BorderSizeAuto=false`, `ButtonsOnLeft=M`
 - `kwinrc [TabBox] LayoutName=coverswitch`
 - `kwinrc [Plugins] blurEnabled=true`, `[Effect-blur] BlurStrength=13`, `[NightColor] Active=true`
 - `plasmarc [Theme] name=Utterly-Round`
@@ -246,7 +250,7 @@ For detailed icon debugging workflow: read `references/icon-debug.md`.
 ## Upstream Limitations (won't fix in NeoWin)
 
 - **Systray icons are monochrome by Plasma design.** Volume/network/bluetooth/brightness widgets hardcode `*-symbolic` icon names and force `ColorScheme-Text` tinting. Fixing requires patching Plasma widget sources upstream.
-- **Willow Blur aurorae titlebar flicker on Wayland.** KWin recomputes blur region on every titlebar repaint. KWin+aurorae+blur interaction. Workaround: switch to a non-blur aurorae theme.
+- **Optional Willow Blur titlebars can flicker on Wayland.** Opaque WillowDark/WillowLight are the default and do not enable KWin behind-blur. Blur variants remain optional.
 - **Desktop clock text unreadable on dark wallpaper in light mode** without widget background. Desktop plasmoids use `colorSet: Kirigami.Theme.Window` → `[Colors:Window].ForegroundNormal = 26,26,26` in NeoWinLight. Workaround: enable widget background.
 - **Application Dashboard and power/leave menu always dark in light mode.** Both inherit `colorSet: Kirigami.Theme.Complementary` from panel containment. NeoWin's Complementary is intentionally dark in both modes. Cannot be made light without patching applet QML.
 
